@@ -1,0 +1,17 @@
+/build/
+/cmake-build-*/
+/.idea/
+/.vs/
+/.vscode/
+*.bak
+*.ioc.old
+*.user
+__pycache__/
+*.pyc
+
+# Optional CMSIS packages unused by this STM32G4 project
+/Drivers/CMSIS/docs/
+/Drivers/CMSIS/DSP/
+/Drivers/CMSIS/NN/
+/Drivers/CMSIS/RTOS/
+/Drivers/CMSIS/RTOS2/
