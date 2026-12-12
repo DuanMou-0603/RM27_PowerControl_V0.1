@@ -34,7 +34,78 @@
 | 主机版 g++ | 在电脑上运行数据测试 | 支持 C++14 |
 | STM32CubeMX | 修改引脚、时钟或外设时使用 | 工程记录为 6.14.1，STM32Cube FW_G4 V1.6.3 |
 
-### 获取与构建
+### VS Code 终端命令
+
+在 VS Code 中打开项目根目录，选择 PowerShell 终端。直接运行 [ega.ps1](ega.ps1)，无需配置快捷键或安装 VS Code 扩展。
+
+```powershell
+.\ega -help                # 查看全部命令的中文说明
+.\ega commit-push -help    # 只查看指定命令的说明，不执行操作
+.\ega check-env            # 检查工具链、预设和 Git 配置，不联网
+.\ega build                # 增量构建 Debug
+.\ega rebuild              # 清理并重新构建 Debug
+.\ega rebuild Release      # 清理并重新构建 Release
+.\ega test                 # 构建 Debug，检查锁定固件并运行主机测试
+.\ega package              # 构建并测试 Release，生成本地 ZIP 包
+```
+
+打包结果位于 `build/packages/`，包含 ELF、HEX、BIN、MAP 和 SHA-256 清单。文件名包含构建预设、Git 短提交号和时间戳。工作区有未提交的改动时会附加 `dirty`。打包不会上传文件。
+
+#### 分支切换和同步
+
+```powershell
+.\ega status             # 检查本地改动
+.\ega fetch              # 更新 origin 的远端分支信息和标签
+.\ega branches           # 列出本地和远端分支，星号标记当前分支
+.\ega switch main        # 切换到已有分支
+.\ega pull               # 从当前分支的上游快进更新
+```
+
+如果远端有 `origin/feature/can`，本地还没有该分支，先执行 `.\ega fetch`，再执行 `.\ega switch feature/can`。Git 能唯一匹配时会创建跟踪分支。用 `.\ega previous` 切回上一个分支。
+
+`pull` 只允许快进。若本地和远端各有独立提交，先用 `.\ega log` 和 `.\ega branches` 核对历史与上游，再决定是否合并或变基。刚创建且未设置上游的分支，可在首次发布时使用 `.\ega push`。
+
+#### 新建分支、提交和推送
+
+从当前提交新建并切换到本地分支。首次推送时会在 `origin` 创建同名分支并设置上游。
+
+```powershell
+.\ega new-branch feature/can
+.\ega status
+.\ega commit "调整 CAN 反馈逻辑" -File USER/Src/Communication.cpp
+.\ega push
+```
+
+`-File` 提交指定文件在磁盘上的全部改动，包括未暂存的部分。其他文件即使已经暂存，也会留在暂存区。路径相对项目根目录，含空格时请加引号。若要只提交某几行，先用 `git add -p` 暂存，再执行不带 `-File` 和 `-All` 的 `.\ega commit "提交说明"`。
+
+也可以一次完成构建、测试、提交和推送。以下两种范围任选其一。
+
+```powershell
+.\ega commit-push "更新项目说明" -File README.md
+.\ega commit-push "更新采样逻辑和说明" -All
+```
+
+默认只提交已暂存的内容。**`-All` 会把整个项目中未被忽略的新增、修改和删除一起纳入提交**，请先核对 `.\ega status`。组合命令默认测试 Debug 工作区，可追加 `-Preset Release`。若只暂存部分文件，测试仍使用磁盘上的工作区内容。构建或测试失败会停止后续操作。推送失败时本地提交会保留，处理连接或认证问题后执行 `.\ega push` 即可重试。
+
+#### 常用 Git 命令速查
+
+表中每个命令都在 PowerShell 中以 `.\ega` 开头。输入 `.\ega -help` 查看分组说明，或输入 `.\ega merge -help` 查看单个命令用法。
+
+| 操作 | 命令示例 |
+| --- | --- |
+| 查看远端、重命名当前分支、删除本地分支 | `remotes`、`rename-branch feature/adc`、`delete-branch feature/old` |
+| 暂存、取消暂存 | `add README.md`、`unstage README.md`。用 `-All` 代替路径可处理全部文件 |
+| 对比工作区、暂存区 | `diff`、`staged`，均可追加文件路径 |
+| 查历史和行来源 | `log`、`show HEAD`、`blame USER/Src/UserTask.cpp`、`reflog` |
+| 临时收起改动 | `stash "切换分支前"` 默认仅收起已跟踪文件，追加 `-All` 包含未跟踪文件 |
+| 查找和恢复临时改动 | `stash-list`、`stash-show 0`、`stash-apply 0`。用 `stash-pop 0` 恢复成功后删除记录 |
+| 合并或变基 | `merge feature/can`、`rebase origin/main`。变基会改写本地提交历史 |
+| 应用或撤销某次提交 | `cherry-pick 提交号`、`revert 提交号`。后者创建反向提交 |
+| 查看、创建、推送标签 | `tags`、`tag v0.1.0`、`push-tag v0.1.0` |
+
+发生冲突时，先执行 `.\ega status` 查看冲突文件。手动解决后用 `.\ega add 文件路径` 暂存，再运行对应的 `merge-continue`、`rebase-continue`、`cherry-pick-continue` 或 `revert-continue`。需要中止时将后缀换成 `-abort`。
+
+### 获取与手动构建
 
 以下命令在 Windows PowerShell 中执行。已有本地工程时，直接从项目根目录运行 CMake 命令。
 
